@@ -331,7 +331,7 @@ function staticFile(pathname: string): Response | undefined {
 
 const server = Bun.serve({
   port: PORT,
-  idleTimeout: 120,
+  idleTimeout: 255,
   async fetch(req) {
     const url = new URL(req.url);
     try {

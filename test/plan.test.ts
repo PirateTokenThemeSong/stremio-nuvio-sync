@@ -46,11 +46,17 @@ describe('planWrites', () => {
     expect(mirror.addons?.map(a => a.manifestUrl)).toEqual(['https://a/manifest.json', 'https://b/manifest.json']);
   });
 
+  test('identical add-on lists are not rewritten', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json')] });
+    const target = snap({ addons: [addon('https://a/manifest.json/')] });
+    expect(planWrites(source, target, ['addons'], true, 'nuvio').addons).toBeNull();
+  });
+
   test('add-on urls compare without scheme or trailing slash', () => {
-    const source = snap({ addons: [addon('stremio://addon.example/manifest.json')] });
+    const source = snap({ addons: [addon('stremio://addon.example/manifest.json'), addon('https://b/manifest.json')] });
     const target = snap({ addons: [addon('https://addon.example/manifest.json/')] });
-    const plan = planWrites(source, target, ['addons'], false, 'stremio');
-    expect(plan.addons).toHaveLength(1);
+    const plan = planWrites(source, target, ['addons'], true, 'stremio');
+    expect(plan.addons).toHaveLength(2);
     expect(plan.addons?.[0]?.manifestUrl).toBe('https://addon.example/manifest.json');
   });
 

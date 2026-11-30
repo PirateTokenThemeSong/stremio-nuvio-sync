@@ -1,8 +1,15 @@
 import { addonKey, normalizeManifestUrl } from './addons.ts';
-import type { Account, Scope, ScopePlan, Snapshot } from './model.ts';
+import type { Account, AddonEntry, Scope, ScopePlan, Snapshot } from './model.ts';
 
 const progressKey = (e: { id: string; season?: number; episode?: number }) => `${e.id}|${e.season ?? -1}|${e.episode ?? -1}`;
 const watchedKey = progressKey;
+
+const sameAddons = (a: AddonEntry[], b: AddonEntry[]) =>
+  a.length === b.length &&
+  a.every(
+    (x, i) =>
+      addonKey(x.manifestUrl) === addonKey(b[i]!.manifestUrl) && (x.enabled ?? true) === (b[i]!.enabled ?? true),
+  );
 
 function collectionKey(value: unknown): string {
   if (value && typeof value === 'object') {
@@ -53,21 +60,24 @@ export function planWrites(source: Snapshot, target: Snapshot, scopes: Scope[], 
 
   if (scopes.includes('addons')) {
     const sourceAddons = source.addons.map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
+    let desired: AddonEntry[];
     if (mirror) {
-      plan.addons = sourceAddons;
+      desired = sourceAddons;
     } else {
       const have = new Set(sourceAddons.map(a => addonKey(a.manifestUrl)));
-      plan.addons = sourceAddons.concat(target.addons.filter(a => !have.has(addonKey(a.manifestUrl))));
+      desired = sourceAddons.concat(target.addons.filter(a => !have.has(addonKey(a.manifestUrl))));
     }
+    // Full-replace APIs: only write when the list actually changes.
+    plan.addons = sameAddons(desired, target.addons) ? null : desired;
   }
 
   if (scopes.includes('collections') && source.collections.length && targetKind === 'nuvio') {
-    if (mirror) {
-      plan.collections = source.collections;
-    } else {
-      const seen = new Set(source.collections.map(collectionKey));
-      plan.collections = source.collections.concat(target.collections.filter(c => !seen.has(collectionKey(c))));
-    }
+    const desired = mirror
+      ? source.collections
+      : source.collections.concat(
+          target.collections.filter(c => !new Set(source.collections.map(collectionKey)).has(collectionKey(c))),
+        );
+    plan.collections = JSON.stringify(desired) === JSON.stringify(target.collections) ? null : desired;
   }
 
   return plan;
