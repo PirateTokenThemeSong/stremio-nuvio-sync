@@ -40,3 +40,7 @@ Then use the same snippet. One oauth2-proxy and one PocketID client cover all ho
 the session cookie is per host, and PocketID's own session makes subsequent logins one click.
 
 Users: every PocketID user can log in. Restrict the client to a group in PocketID if needed.
+
+If PocketID reports an email as unverified, oauth2-proxy refuses it (`email in id_token
+isn't verified`). The deployed stack sets `OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL=true`
+for that reason; otherwise verify the user's email in PocketID first.
