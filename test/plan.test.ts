@@ -52,6 +52,15 @@ describe('planWrites', () => {
     expect(planWrites(source, target, ['addons'], true, 'nuvio').addons).toBeNull();
   });
 
+  test('mirror keeps Stremio protected add-ons and settles', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json')] });
+    const target = snap({ addons: [{ manifestUrl: 'https://c/manifest.json', protected: true }] });
+    const plan = planWrites(source, target, ['addons'], true, 'stremio');
+    expect(plan.addons?.map(a => a.manifestUrl)).toEqual(['https://a/manifest.json', 'https://c/manifest.json']);
+    const settled = planWrites(source, snap({ addons: plan.addons! }), ['addons'], true, 'stremio');
+    expect(settled.addons).toBeNull();
+  });
+
   test('add-on urls compare without scheme or trailing slash', () => {
     const source = snap({ addons: [addon('stremio://addon.example/manifest.json'), addon('https://b/manifest.json')] });
     const target = snap({ addons: [addon('https://addon.example/manifest.json/')] });

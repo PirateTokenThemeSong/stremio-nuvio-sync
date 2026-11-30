@@ -377,10 +377,11 @@ export async function writeStremio(
     // The plan already decided the full list (source + anything kept from the target), so write it
     // as-is. Stremio can't disable add-ons: a disabled one simply isn't installed here.
     // Protected add-ons can't be removed: put back any the source list left out.
-    const keep = new Set(out.map(d => addonKey(d.transportUrl)));
+    const present = new Set(out.map(d => addonKey(d.transportUrl)));
     current.forEach((d, i) => {
-      if (d.flags?.protected && !keep.has(addonKey(d.transportUrl))) out.splice(Math.min(i, out.length), 0, d);
+      if (d.flags?.protected && !present.has(addonKey(d.transportUrl))) out.splice(Math.min(i, out.length), 0, d);
     });
+    const keep = new Set(out.map(d => addonKey(d.transportUrl)));
     const before = new Set(current.map(d => addonKey(d.transportUrl)));
     result.counts.addons = out.filter(d => !before.has(addonKey(d.transportUrl))).length;
     result.removed.addons = current.filter(d => !keep.has(addonKey(d.transportUrl))).length;

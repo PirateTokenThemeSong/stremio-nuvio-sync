@@ -73,6 +73,16 @@ export function planWrites(
     let desired: AddonEntry[];
     if (mirror) {
       desired = sourceAddons;
+      // Stremio refuses to remove its own protected add-ons; keep them so the list settles.
+      if (targetKind === 'stremio') {
+        const have = new Set(desired.map(a => addonKey(a.manifestUrl)));
+        for (const a of target.addons) {
+          if (a.protected && !have.has(addonKey(a.manifestUrl))) {
+            desired.push(a);
+            have.add(addonKey(a.manifestUrl));
+          }
+        }
+      }
     } else {
       const have = new Set(sourceAddons.map(a => addonKey(a.manifestUrl)));
       // Excluded add-ons are dropped from the target as well, not just skipped.
