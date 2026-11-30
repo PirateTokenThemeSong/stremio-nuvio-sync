@@ -229,7 +229,6 @@ export async function writeStremio(
   account: Account,
   secret: { authKey: string },
   plan: ScopePlan,
-  opts: { mirror: boolean },
 ): Promise<WriteResult> {
   const result: WriteResult = { counts: {}, removed: {}, skipped: [] };
   const now = new Date().toISOString();
@@ -375,11 +374,8 @@ export async function writeStremio(
       })
     ).filter((d): d is AddonDescriptor => !!d);
 
-    // Stremio can't disable add-ons, so a disabled one simply isn't installed here.
-    if (!opts.mirror) {
-      const have = new Set(out.map(d => addonKey(d.transportUrl)));
-      for (const d of current) if (!have.has(addonKey(d.transportUrl)) && !out.includes(d)) out.push(d);
-    }
+    // The plan already decided the full list (source + anything kept from the target), so write it
+    // as-is. Stremio can't disable add-ons: a disabled one simply isn't installed here.
     // Protected add-ons can't be removed: put back any the source list left out.
     const keep = new Set(out.map(d => addonKey(d.transportUrl)));
     current.forEach((d, i) => {

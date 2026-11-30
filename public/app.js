@@ -15,6 +15,10 @@ let state = { accounts: [], syncs: [], authRequired: false, authed: true };
 let pendingProfiles = null;
 let editingSync = null;
 let openReports = new Set();
+let sourceAddons = [];
+let addonExcluded = new Set();
+let addonRequest = 0;
+let addonPickFailed = false;
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -37,6 +41,13 @@ function toast(message, bad = false) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (el.className = 'toast'), bad ? 6000 : 2600);
 }
+
+const normAddon = url =>
+  String(url || '')
+    .trim()
+    .replace(/^stremio:\/\//i, 'https://')
+    .replace(/\/+$/, '')
+    .toLowerCase();
 
 const ago = ts => {
   if (!ts) return 'never';
@@ -144,6 +155,7 @@ function renderSyncs() {
         <div class="sync-meta">
           <span class="scopes">${scopes}</span>
           ${sync.mirror ? '<span class="flag">mirror</span>' : ''}
+          ${sync.addonExclude?.length ? `<span class="flag">−${sync.addonExclude.length} add-ons</span>` : ''}
           <span>${intervalText(sync.intervalMin)}</span>
           <span class="last" data-toggle>${last ? `${ago(last.finishedAt)} · ${last.ok ? 'ok' : 'failed'}` : 'never run'}</span>
         </div>
@@ -344,7 +356,10 @@ function fillSyncDialog(sync) {
 
   syncDialog.showModal();
   syncDialog.querySelectorAll('.toggle').forEach(btn =>
-    btn.addEventListener('click', () => btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true')),
+    btn.addEventListener('click', () => {
+      btn.setAttribute('aria-pressed', btn.getAttribute('aria-pressed') !== 'true');
+      if (btn.dataset.scope === 'addons') $('addon-pick').hidden = btn.getAttribute('aria-pressed') !== 'true';
+    }),
   );
   const refreshTargets = () => {
     const source = $('source-choices').querySelector('input:checked')?.value;
@@ -358,14 +373,59 @@ function fillSyncDialog(sync) {
         input.disabled = same;
       });
   };
-  $('source-choices').onchange = refreshTargets;
+  $('source-choices').onchange = () => {
+    refreshTargets();
+    loadSourceAddons($('source-choices').querySelector('input:checked')?.value, []);
+  };
   $('target-choices').onchange = event => {
     const label = event.target.closest('.choice');
     if (label) label.classList.toggle('checked', event.target.checked);
   };
   refreshTargets();
+  $('addon-pick').hidden = !scopePressed('addons');
+  loadSourceAddons(sourceId, sync?.addonExclude ?? []);
 
   if (!accounts.length) showFormError('sync-error', 'connect an account first');
+}
+
+const scopePressed = key => !!$('scope-choices').querySelector(`.toggle[data-scope="${key}"][aria-pressed="true"]`);
+
+async function loadSourceAddons(sourceId, excluded) {
+  const box = $('addon-pick-list');
+  const seq = ++addonRequest;
+  sourceAddons = [];
+  addonPickFailed = false;
+  addonExcluded = new Set((excluded || []).map(normAddon));
+  if (!sourceId) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = '<p class="hint">loading…</p>';
+  try {
+    const data = await api(`/api/accounts/${sourceId}/addons`);
+    if (seq !== addonRequest) return;
+    sourceAddons = (data.addons || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    renderAddonPick();
+  } catch (e) {
+    if (seq !== addonRequest) return;
+    addonPickFailed = true;
+    box.innerHTML = `<p class="hint">${esc(e.message)}</p>`;
+  }
+}
+
+function renderAddonPick() {
+  const box = $('addon-pick-list');
+  if (!sourceAddons.length) {
+    box.innerHTML = '<p class="hint">no add-ons on this account</p>';
+    return;
+  }
+  box.innerHTML = sourceAddons
+    .map(
+      a => `<label class="check"><input type="checkbox" data-url="${esc(a.manifestUrl)}" ${
+        addonExcluded.has(normAddon(a.manifestUrl)) ? '' : 'checked'
+      }><span>${esc(a.name || a.manifestUrl)}</span></label>`,
+    )
+    .join('');
 }
 
 $('open-sync').addEventListener('click', () => {
@@ -386,7 +446,17 @@ syncForm.addEventListener('submit', async event => {
   if (!source) return showFormError('sync-error', 'pick a source');
   if (!targets.length) return showFormError('sync-error', 'pick at least one target');
   if (!scopes.length) return showFormError('sync-error', 'pick at least one thing to copy');
-  const payload = { sourceId: source, targetIds: targets, scopes, mirror: syncForm.mirror.checked, intervalMin: Number(syncForm.intervalMin.value), enabled: true };
+  const picked = [...$('addon-pick-list').querySelectorAll('input[data-url]')];
+  const addonExclude = picked.filter(i => !i.checked).map(i => i.dataset.url);
+  const payload = {
+    sourceId: source,
+    targetIds: targets,
+    scopes,
+    addonExclude: scopes.includes('addons') && !addonPickFailed ? addonExclude : (editingSync?.addonExclude ?? []),
+    mirror: syncForm.mirror.checked,
+    intervalMin: Number(syncForm.intervalMin.value),
+    enabled: true,
+  };
   $('sync-submit').disabled = true;
   try {
     if (editingSync) await api(`/api/syncs/${editingSync.id}`, { method: 'PATCH', body: payload });

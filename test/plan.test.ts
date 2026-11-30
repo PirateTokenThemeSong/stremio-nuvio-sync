@@ -60,6 +60,27 @@ describe('planWrites', () => {
     expect(plan.addons?.[0]?.manifestUrl).toBe('https://addon.example/manifest.json');
   });
 
+  test('excluded add-ons are not copied and are removed from the target', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json'), addon('https://b/manifest.json')] });
+    const target = snap({ addons: [addon('https://b/manifest.json'), addon('https://c/manifest.json')] });
+
+    const plan = planWrites(source, target, ['addons'], false, 'stremio', ['https://b/manifest.json']);
+    expect(plan.addons?.map(a => a.manifestUrl)).toEqual(['https://a/manifest.json', 'https://c/manifest.json']);
+
+    const kept = planWrites(source, target, ['addons'], false, 'stremio', []);
+    expect(kept.addons?.map(a => a.manifestUrl)).toEqual([
+      'https://a/manifest.json',
+      'https://b/manifest.json',
+      'https://c/manifest.json',
+    ]);
+  });
+
+  test('excluding the only add-on asks for an empty list', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json')] });
+    const target = snap({ addons: [addon('https://a/manifest.json')] });
+    expect(planWrites(source, target, ['addons'], false, 'nuvio', ['https://a/manifest.json']).addons).toEqual([]);
+  });
+
   test('progress copies only when the position actually differs', () => {
     const source = snap({
       progress: [

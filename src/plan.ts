@@ -24,7 +24,14 @@ function collectionKey(value: unknown): string {
  * What the target is missing. With `mirror` on, anything the source doesn't have is removed too
  * (library and add-ons; Nuvio collections as well), so the target ends up as a copy.
  */
-export function planWrites(source: Snapshot, target: Snapshot, scopes: Scope[], mirror: boolean, targetKind: Account['kind']): ScopePlan {
+export function planWrites(
+  source: Snapshot,
+  target: Snapshot,
+  scopes: Scope[],
+  mirror: boolean,
+  targetKind: Account['kind'],
+  addonExclude: string[] = [],
+): ScopePlan {
   const plan: ScopePlan = {
     libraryAdd: [],
     libraryRemove: [],
@@ -59,13 +66,19 @@ export function planWrites(source: Snapshot, target: Snapshot, scopes: Scope[], 
   }
 
   if (scopes.includes('addons')) {
-    const sourceAddons = source.addons.map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
+    const excluded = new Set(addonExclude.map(addonKey));
+    const sourceAddons = source.addons
+      .filter(a => !excluded.has(addonKey(a.manifestUrl)))
+      .map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
     let desired: AddonEntry[];
     if (mirror) {
       desired = sourceAddons;
     } else {
       const have = new Set(sourceAddons.map(a => addonKey(a.manifestUrl)));
-      desired = sourceAddons.concat(target.addons.filter(a => !have.has(addonKey(a.manifestUrl))));
+      // Excluded add-ons are dropped from the target as well, not just skipped.
+      desired = sourceAddons.concat(
+        target.addons.filter(a => !excluded.has(addonKey(a.manifestUrl)) && !have.has(addonKey(a.manifestUrl))),
+      );
     }
     // Full-replace APIs: only write when the list actually changes.
     plan.addons = sameAddons(desired, target.addons) ? null : desired;

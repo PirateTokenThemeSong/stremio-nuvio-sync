@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS syncs (
   source_id    TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   target_ids   TEXT NOT NULL,
   scopes       TEXT NOT NULL,
+  addon_exclude TEXT NOT NULL DEFAULT '[]',
   mirror       INTEGER NOT NULL DEFAULT 0,
   interval_min INTEGER NOT NULL DEFAULT 0,
   enabled      INTEGER NOT NULL DEFAULT 1,
@@ -53,6 +54,11 @@ CREATE INDEX IF NOT EXISTS runs_sync_started ON runs(sync_id, started_at DESC);
 `);
 
 const uid = () => crypto.randomUUID();
+
+const syncColumns = db.query<{ name: string }, []>('PRAGMA table_info(syncs)').all();
+if (!syncColumns.some(c => c.name === 'addon_exclude')) {
+  db.exec("ALTER TABLE syncs ADD COLUMN addon_exclude TEXT NOT NULL DEFAULT '[]'");
+}
 
 // Older databases predate per-profile add-on sharing.
 const accountColumns = db.query<{ name: string }, []>('PRAGMA table_info(accounts)').all();
@@ -199,6 +205,7 @@ interface SyncRow {
   source_id: string;
   target_ids: string;
   scopes: string;
+  addon_exclude: string;
   mirror: number;
   interval_min: number;
   enabled: number;
@@ -211,6 +218,7 @@ const toSync = (r: SyncRow): SyncLink => ({
   sourceId: r.source_id,
   targetIds: JSON.parse(r.target_ids) as string[],
   scopes: JSON.parse(r.scopes) as Scope[],
+  addonExclude: JSON.parse(r.addon_exclude || '[]') as string[],
   mirror: !!r.mirror,
   intervalMin: r.interval_min,
   enabled: !!r.enabled,
@@ -230,12 +238,13 @@ export function getSync(id: string): SyncLink | undefined {
 export function createSync(input: Omit<SyncLink, 'id' | 'createdAt' | 'lastRunAt'>): SyncLink {
   const id = uid();
   db.run(
-    'INSERT INTO syncs (id, source_id, target_ids, scopes, mirror, interval_min, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO syncs (id, source_id, target_ids, scopes, addon_exclude, mirror, interval_min, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       id,
       input.sourceId,
       JSON.stringify(input.targetIds),
       JSON.stringify(input.scopes),
+      JSON.stringify(input.addonExclude),
       input.mirror ? 1 : 0,
       input.intervalMin,
       input.enabled ? 1 : 0,
@@ -247,15 +256,16 @@ export function createSync(input: Omit<SyncLink, 'id' | 'createdAt' | 'lastRunAt
 
 export function updateSync(
   id: string,
-  patch: Partial<Pick<SyncLink, 'sourceId' | 'targetIds' | 'scopes' | 'mirror' | 'intervalMin' | 'enabled'>>,
+  patch: Partial<Pick<SyncLink, 'sourceId' | 'targetIds' | 'scopes' | 'addonExclude' | 'mirror' | 'intervalMin' | 'enabled'>>,
 ): SyncLink | undefined {
   const cur = getSync(id);
   if (!cur) return undefined;
   const next = { ...cur, ...patch };
-  db.run('UPDATE syncs SET source_id = ?, target_ids = ?, scopes = ?, mirror = ?, interval_min = ?, enabled = ? WHERE id = ?', [
+  db.run('UPDATE syncs SET source_id = ?, target_ids = ?, scopes = ?, addon_exclude = ?, mirror = ?, interval_min = ?, enabled = ? WHERE id = ?', [
     next.sourceId,
     JSON.stringify(next.targetIds),
     JSON.stringify(next.scopes),
+    JSON.stringify(next.addonExclude),
     next.mirror ? 1 : 0,
     next.intervalMin,
     next.enabled ? 1 : 0,

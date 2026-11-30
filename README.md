@@ -47,6 +47,9 @@ Sync is additive by default: missing items are copied, existing ones are left al
 **Mirror** removes library items, add-ons and lists that the source doesn't have
 (watched history and continue watching are never deleted).
 
+Untick any add-on in a sync's **add-ons to sync** list to never copy it; excluded
+add-ons are also removed from the targets on the next run.
+
 ## Backups
 
 ```bash

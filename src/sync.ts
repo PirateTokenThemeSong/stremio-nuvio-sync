@@ -25,6 +25,7 @@ async function runTarget(
   sourceSnap: Snapshot,
   scopes: Scope[],
   mirror: boolean,
+  addonExclude: string[],
 ): Promise<TargetReport> {
   const started = now();
   const report: TargetReport = {
@@ -38,10 +39,10 @@ async function runTarget(
   };
   try {
     const targetSnap = await readSide(target, scopes);
-    const plan = planWrites(sourceSnap, targetSnap, scopes, mirror, target.kind);
+    const plan = planWrites(sourceSnap, targetSnap, scopes, mirror, target.kind, addonExclude);
     const result =
       target.kind === 'stremio'
-        ? await writeStremio(target, getStremioSecret(target), plan, { mirror })
+        ? await writeStremio(target, getStremioSecret(target), plan)
         : await writeNuvio(target, openNuvio(target), plan);
     report.counts = result.counts;
     report.removed = result.removed;
@@ -103,7 +104,7 @@ export async function runSync(syncId: string): Promise<RunReport> {
         });
         continue;
       }
-      report.targets.push(await runTarget(target, sourceSnap, scopes, sync.mirror));
+      report.targets.push(await runTarget(target, sourceSnap, scopes, sync.mirror, sync.addonExclude));
     }
     report.ok = report.targets.length > 0 && report.targets.every(t => t.ok);
   } catch (e) {

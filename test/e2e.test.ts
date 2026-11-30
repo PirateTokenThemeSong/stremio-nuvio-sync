@@ -270,6 +270,7 @@ beforeAll(() => {
     sourceId: stremioAccount,
     targetIds: [nuvioAccount],
     scopes: ['addons', 'library', 'watched', 'progress'],
+    addonExclude: [],
     mirror: true,
     intervalMin: 0,
     enabled: true,
@@ -336,6 +337,7 @@ describe('nuvio → stremio', () => {
       sourceId: nuvioAccount,
       targetIds: [stremioAccount],
       scopes: ['addons', 'library', 'watched', 'progress'],
+      addonExclude: [],
       mirror: true,
       intervalMin: 0,
       enabled: true,
@@ -354,5 +356,35 @@ describe('nuvio → stremio', () => {
     expect(bf?.watchedVideoIds()).toEqual(['tt1:1:2']);
 
     expect(stremio.addons.map((a: any) => a.transportUrl)).toEqual(['https://addon.example/manifest.json']);
+  });
+});
+
+describe('add-on exclusions', () => {
+  test('an excluded add-on is removed even when the sync is additive', async () => {
+    nuvio.addons = [
+      { url: 'https://keep.example/manifest.json', name: 'Keep', enabled: true, sort_order: 0, profile_id: 1 },
+      { url: 'https://drop.example/manifest.json', name: 'Drop', enabled: true, sort_order: 1, profile_id: 1 },
+    ] as Record<string, unknown>[];
+    stremio.addons = [
+      { transportUrl: 'https://drop.example/manifest.json', manifest: { id: 'drop', name: 'Drop', version: '1.0.0' } },
+      { transportUrl: 'https://old.example/manifest.json', manifest: { id: 'old', name: 'Old', version: '1.0.0' } },
+    ] as Record<string, unknown>[];
+
+    const sync = createSync({
+      sourceId: nuvioAccount,
+      targetIds: [stremioAccount],
+      scopes: ['addons'],
+      addonExclude: ['https://drop.example/manifest.json'],
+      mirror: false,
+      intervalMin: 0,
+      enabled: true,
+    });
+    const report = await runSync(sync.id);
+    expect(report.ok).toBe(true);
+    expect((stremio.addons as any[]).map(a => a.transportUrl).sort()).toEqual([
+      'https://keep.example/manifest.json',
+      'https://old.example/manifest.json',
+    ]);
+    expect(report.targets[0]?.removed.addons).toBe(1);
   });
 });

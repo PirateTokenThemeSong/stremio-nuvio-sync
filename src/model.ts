@@ -89,6 +89,8 @@ export interface SyncLink {
   sourceId: string;
   targetIds: string[];
   scopes: Scope[];
+  /** Manifest URLs that must never be copied (and are removed from targets). */
+  addonExclude: string[];
   mirror: boolean;
   intervalMin: number;
   enabled: boolean;

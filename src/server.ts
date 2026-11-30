@@ -1,5 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { normalizeManifestUrl } from './addons.ts';
 import { APP_PASSWORD, encrypt, hmac, HttpError, PORT, safeEqual } from './config.ts';
 import {
   createAccount,
@@ -19,9 +20,9 @@ import {
 } from './db.ts';
 import { SCOPES } from './model.ts';
 import type { Kind, Scope, SyncLink } from './model.ts';
-import { nuvioLogin } from './providers/nuvio.ts';
-import { stremioCheck, stremioLogin, StremioError } from './providers/stremio.ts';
-import { isRunning, runSync } from './sync.ts';
+import { nuvioLogin, openNuvio, readNuvio } from './providers/nuvio.ts';
+import { readStremio, stremioCheck, stremioLogin, StremioError } from './providers/stremio.ts';
+import { getStremioSecret, isRunning, runSync } from './sync.ts';
 import { startScheduler } from './scheduler.ts';
 
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
@@ -82,6 +83,15 @@ function parseScopes(value: unknown): Scope[] {
   const out = value.filter((s): s is Scope => typeof s === 'string' && (SCOPES as readonly string[]).includes(s));
   if (!out.length) throw new HttpError(400, 'pick at least one thing to sync');
   return [...new Set(out)];
+}
+
+function parseAddonExclude(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new HttpError(400, 'addonExclude must be a list');
+  const urls = value
+    .filter((v): v is string => typeof v === 'string')
+    .map(v => normalizeManifestUrl(v))
+    .filter(Boolean);
+  return [...new Set(urls)].slice(0, 500);
 }
 
 function parseInterval(value: unknown): number {
@@ -205,11 +215,12 @@ function syncBody(body: Record<string, unknown>, existing?: SyncLink) {
   if (!sourceId || !getAccount(sourceId)) throw new HttpError(400, 'pick a source account');
   const targetIds = body.targetIds !== undefined ? parseTargets(body.targetIds, sourceId) : existing?.targetIds.filter(id => id !== sourceId) ?? [];
   const scopes = body.scopes !== undefined ? parseScopes(body.scopes) : existing?.scopes ?? ['addons', 'library', 'progress', 'watched'];
+  const addonExclude = body.addonExclude !== undefined ? parseAddonExclude(body.addonExclude) : existing?.addonExclude ?? [];
   const mirror = body.mirror !== undefined ? !!body.mirror : existing?.mirror ?? false;
   const intervalMin = body.intervalMin !== undefined ? parseInterval(body.intervalMin) : existing?.intervalMin ?? 0;
   const enabled = body.enabled !== undefined ? !!body.enabled : existing?.enabled ?? true;
   if (!targetIds?.length) throw new HttpError(400, 'pick at least one target');
-  return { sourceId, targetIds, scopes, mirror, intervalMin, enabled };
+  return { sourceId, targetIds, scopes, addonExclude, mirror, intervalMin, enabled };
 }
 
 export function state() {
@@ -261,6 +272,17 @@ async function api(req: Request, url: URL): Promise<Response> {
     const result = await addAccount(body);
     return json(result, 201);
   }
+  const accountAddonsMatch = /^\/api\/accounts\/([\w-]+)\/addons$/.exec(path);
+  if (accountAddonsMatch && method === 'GET') {
+    const account = getAccount(accountAddonsMatch[1]!);
+    if (!account) throw new HttpError(404, 'account not found');
+    const snapshot =
+      account.kind === 'stremio'
+        ? await readStremio(account, getStremioSecret(account), ['addons'])
+        : await readNuvio(account, openNuvio(account), ['addons']);
+    return json({ addons: snapshot.addons });
+  }
+
   const accountMatch = /^\/api\/accounts\/([\w-]+)$/.exec(path);
   if (accountMatch) {
     const id = accountMatch[1]!;
