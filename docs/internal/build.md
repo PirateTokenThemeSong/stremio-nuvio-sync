@@ -38,6 +38,11 @@ The image is `oven/bun:1.3-alpine` with source only — no build step, no
 Tags: `latest` on the default branch, branch name, semver on `v*` tags, and
 `sha-<commit>`. The package is public; the revision label carries the commit.
 
+## Fonts
+
+DM Sans is self-hosted in `public/fonts/` (latin + latin-ext, weights 400/500/600,
+OFL licence alongside). No external font CDN at runtime.
+
 ## Conventions
 
 - No runtime dependencies; `typescript` and `@types/bun` are dev-only.

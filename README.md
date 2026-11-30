@@ -27,6 +27,13 @@ and SQLite, no external database, a minimal black-and-white UI.
 - **PocketID SSO** — an optional lightweight oauth2-proxy gateway puts the UI
   behind your identity provider (see [docs/sso.md](docs/sso.md)).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home-dark.png" width="820" alt="Accounts and syncs"><br><br>
+  <img src="docs/screenshots/sync-dark.png" width="430" alt="Editing a sync">
+</p>
+
 ## Get started
 
 ```bash

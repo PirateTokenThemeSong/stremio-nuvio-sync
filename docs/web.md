@@ -1,5 +1,7 @@
 # Web guide
 
+<p align="center"><img src="screenshots/home-light.png" width="760" alt="Dashboard, light theme"></p>
+
 Two blocks on one page: **accounts** and **syncs**.
 
 ## Accounts

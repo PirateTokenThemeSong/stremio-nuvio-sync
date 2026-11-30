@@ -18,7 +18,7 @@ stremio-nuvio-sync/
     providers/
       stremio.ts       Stremio account API + read/write
       nuvio.ts         Nuvio (Supabase) auth/session + read/write
-  public/              index.html, app.js, styles.css, favicon
+  public/              index.html, app.js, styles.css, fonts (DM Sans), favicon
   scripts/backup.ts    raw JSON backup of both apps + every Nuvio profile
   deploy/sso/          oauth2-proxy snippet + NPM helper (see docs/sso.md)
   test/                unit + end-to-end tests with fake backends
