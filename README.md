@@ -14,7 +14,7 @@ Black and white, no accounts of its own, no telemetry.
 docker compose up -d --build
 ```
 
-Open `http://localhost:8080`. Set `APP_PASSWORD` in the environment to lock the UI.
+Open `http://localhost:8090`. Set `APP_PASSWORD` in the environment to lock the UI.
 State lives in `./data` (SQLite + the key that encrypts stored tokens).
 
 Or without Docker:

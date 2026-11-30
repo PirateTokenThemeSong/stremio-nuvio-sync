@@ -5,7 +5,7 @@ import { join } from 'node:path';
 export const DATA_DIR = process.env.DATA_DIR || join(process.cwd(), 'data');
 mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
 
-export const PORT = Number(process.env.PORT || 8080);
+export const PORT = Number(process.env.PORT || 8090);
 /** Optional password that guards the whole app. Empty means open. */
 export const APP_PASSWORD = process.env.APP_PASSWORD || '';
 /** Public URL of the Nuvio sync backend. */
