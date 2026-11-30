@@ -67,9 +67,11 @@ export function planWrites(
 
   if (scopes.includes('addons')) {
     const excluded = new Set(addonExclude.map(addonKey));
-    const sourceAddons = source.addons
+    const usable = source.addons
       .filter(a => !excluded.has(addonKey(a.manifestUrl)))
       .map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
+    // Stremio has no "disabled" state, so a switched-off source add-on is simply not synced.
+    const sourceAddons = targetKind === 'stremio' ? usable.filter(a => a.enabled !== false) : usable;
     let desired: AddonEntry[];
     if (mirror) {
       desired = sourceAddons;
@@ -89,6 +91,16 @@ export function planWrites(
       desired = sourceAddons.concat(
         target.addons.filter(a => !excluded.has(addonKey(a.manifestUrl)) && !have.has(addonKey(a.manifestUrl))),
       );
+    }
+    // A Nuvio profile's switched-off add-ons are never deleted by a sync: put them back as they are.
+    if (targetKind === 'nuvio') {
+      const have = new Set(desired.map(a => addonKey(a.manifestUrl)));
+      for (const a of target.addons) {
+        if (a.enabled === false && !have.has(addonKey(a.manifestUrl))) {
+          desired.push(a);
+          have.add(addonKey(a.manifestUrl));
+        }
+      }
     }
     // Full-replace APIs: only write when the list actually changes.
     plan.addons = sameAddons(desired, target.addons) ? null : desired;

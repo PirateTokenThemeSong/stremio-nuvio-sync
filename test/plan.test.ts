@@ -52,6 +52,25 @@ describe('planWrites', () => {
     expect(planWrites(source, target, ['addons'], true, 'nuvio').addons).toBeNull();
   });
 
+  test('a disabled source add-on is not installed on Stremio', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json', false), addon('https://b/manifest.json')] });
+    const plan = planWrites(source, snap(), ['addons'], true, 'stremio');
+    expect(plan.addons?.map(a => a.manifestUrl)).toEqual(['https://b/manifest.json']);
+  });
+
+  test('a Nuvio target keeps its switched-off add-ons even under mirror', () => {
+    const source = snap({ addons: [addon('https://a/manifest.json')] });
+    const target = snap({ addons: [addon('https://off/manifest.json', false)] });
+    const plan = planWrites(source, target, ['addons'], true, 'nuvio');
+    expect(plan.addons?.map(a => [a.manifestUrl, a.enabled])).toEqual([
+      ['https://a/manifest.json', true],
+      ['https://off/manifest.json', false],
+    ]);
+    // and it settles
+    const settled = planWrites(source, snap({ addons: plan.addons! }), ['addons'], true, 'nuvio');
+    expect(settled.addons).toBeNull();
+  });
+
   test('mirror keeps Stremio protected add-ons and settles', () => {
     const source = snap({ addons: [addon('https://a/manifest.json')] });
     const target = snap({ addons: [{ manifestUrl: 'https://c/manifest.json', protected: true }] });

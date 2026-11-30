@@ -446,3 +446,31 @@ describe('cinemeta toggle', () => {
     expect(cinemeta().manifest.resources).toContain('meta');
   });
 });
+
+describe('disabled add-ons', () => {
+  test('a Nuvio target never loses its switched-off add-ons', async () => {
+    stremio.addons = [
+      { transportUrl: 'https://on.example/manifest.json', manifest: { id: 'on', name: 'On', version: '1.0.0' } },
+    ] as Record<string, unknown>[];
+    nuvio.addons = [
+      { url: 'https://off.example/manifest.json', name: 'Off', enabled: false, sort_order: 0, profile_id: 1 },
+    ] as Record<string, unknown>[];
+
+    const sync = createSync({
+      sourceId: stremioAccount,
+      targetIds: [nuvioAccount],
+      scopes: ['addons'],
+      addonExclude: [],
+      mirror: true,
+      intervalMin: 0,
+      enabled: true,
+    });
+    const report = await runSync(sync.id);
+    expect(report.ok).toBe(true);
+    expect((nuvio.addons as any[]).map(a => [a.url, a.enabled])).toEqual([
+      ['https://on.example/manifest.json', true],
+      ['https://off.example/manifest.json', false],
+    ]);
+    expect((await runSync(sync.id)).targets[0]?.counts).toEqual({});
+  });
+});

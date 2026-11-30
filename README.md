@@ -50,6 +50,10 @@ Sync is additive by default: missing items are copied, existing ones are left al
 Untick any add-on in a sync's **add-ons to sync** list to never copy it; excluded
 add-ons are also removed from the targets on the next run.
 
+Stremio has no "disabled" add-on state: an add-on switched off on a Nuvio source is
+simply not installed on a Stremio target. On a Nuvio target, switched-off add-ons are
+never deleted by a sync. The source account is only ever read.
+
 ## Cinemeta
 
 Every Stremio account has a **cinemeta** toggle. Turning it off keeps the add-on
