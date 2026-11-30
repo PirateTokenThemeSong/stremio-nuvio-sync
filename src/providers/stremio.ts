@@ -99,7 +99,7 @@ interface AddonDescriptor {
   [extra: string]: unknown;
 }
 
-async function libraryGet(authKey: string): Promise<StremioItem[]> {
+export async function libraryGet(authKey: string): Promise<StremioItem[]> {
   const items = await call<StremioItem[]>('datastoreGet', {
     authKey,
     collection: 'libraryItem',
@@ -113,7 +113,7 @@ async function libraryPut(authKey: string, items: StremioItem[]): Promise<void> 
   await call('datastorePut', { authKey, collection: 'libraryItem', changes: items });
 }
 
-async function addonsGet(authKey: string): Promise<AddonDescriptor[]> {
+export async function addonsGet(authKey: string): Promise<AddonDescriptor[]> {
   const r = await call<{ addons: AddonDescriptor[] }>('addonCollectionGet', {
     type: 'AddonCollectionGet',
     authKey,

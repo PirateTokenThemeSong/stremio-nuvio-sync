@@ -70,6 +70,8 @@ export interface Account {
   email: string;
   profileIndex: number;
   profileName: string | null;
+  /** Nuvio: this profile shows another profile's add-ons, so it has none of its own. */
+  usesPrimaryAddons: boolean;
   createdAt: number;
 }
 

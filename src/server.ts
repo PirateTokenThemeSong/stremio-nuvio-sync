@@ -153,7 +153,7 @@ async function addAccount(body: AccountBody) {
     return {
       needsProfiles: true,
       email: login.email,
-      profiles: login.profiles.map(p => ({ index: p.index, name: p.name })),
+      profiles: login.profiles.map(p => ({ index: p.index, name: p.name, usesPrimaryAddons: p.usesPrimaryAddons })),
     };
   }
 
@@ -175,6 +175,7 @@ async function addAccount(body: AccountBody) {
       label: login.profiles.length > 1 ? p.name : login.email,
       profileIndex: p.index,
       profileName: p.name,
+      usesPrimaryAddons: p.usesPrimaryAddons,
     }),
   );
   return { accounts, created: true };

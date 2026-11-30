@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   label         TEXT NOT NULL,
   profile_index INTEGER NOT NULL DEFAULT 0,
   profile_name  TEXT,
+  uses_primary_addons INTEGER NOT NULL DEFAULT 0,
   created_at    INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_credential_profile ON accounts(credential_id, profile_index);
@@ -53,6 +54,12 @@ CREATE INDEX IF NOT EXISTS runs_sync_started ON runs(sync_id, started_at DESC);
 
 const uid = () => crypto.randomUUID();
 
+// Older databases predate per-profile add-on sharing.
+const accountColumns = db.query<{ name: string }, []>('PRAGMA table_info(accounts)').all();
+if (!accountColumns.some(c => c.name === 'uses_primary_addons')) {
+  db.exec('ALTER TABLE accounts ADD COLUMN uses_primary_addons INTEGER NOT NULL DEFAULT 0');
+}
+
 interface AccountRow {
   id: string;
   credential_id: string;
@@ -60,6 +67,7 @@ interface AccountRow {
   label: string;
   profile_index: number;
   profile_name: string | null;
+  uses_primary_addons: number;
   created_at: number;
   email: string;
 }
@@ -72,6 +80,7 @@ const toAccount = (r: AccountRow): Account => ({
   email: r.email,
   profileIndex: r.profile_index,
   profileName: r.profile_name,
+  usesPrimaryAddons: !!r.uses_primary_addons,
   createdAt: r.created_at,
 });
 
@@ -139,6 +148,7 @@ export function createAccount(input: {
   label: string;
   profileIndex: number;
   profileName: string | null;
+  usesPrimaryAddons?: boolean;
 }): Account {
   const existing = db
     .query<AccountRow, [string, number]>(
@@ -146,18 +156,29 @@ export function createAccount(input: {
        WHERE a.credential_id = ? AND a.profile_index = ?`,
     )
     .get(input.credentialId, input.profileIndex);
-  if (existing) return toAccount(existing);
+  if (existing) {
+    db.run('UPDATE accounts SET uses_primary_addons = ?, profile_name = ? WHERE id = ?', [
+      input.usesPrimaryAddons ? 1 : 0,
+      input.profileName,
+      existing.id,
+    ]);
+    return getAccount(existing.id)!;
+  }
 
   const id = uid();
-  db.run('INSERT INTO accounts (id, credential_id, kind, label, profile_index, profile_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
-    id,
-    input.credentialId,
-    input.kind,
-    input.label,
-    input.profileIndex,
-    input.profileName,
-    now(),
-  ]);
+  db.run(
+    'INSERT INTO accounts (id, credential_id, kind, label, profile_index, profile_name, uses_primary_addons, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      input.credentialId,
+      input.kind,
+      input.label,
+      input.profileIndex,
+      input.profileName,
+      input.usesPrimaryAddons ? 1 : 0,
+      now(),
+    ],
+  );
   return getAccount(id)!;
 }
 

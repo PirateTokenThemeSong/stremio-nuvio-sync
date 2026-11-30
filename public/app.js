@@ -83,7 +83,11 @@ function renderAccounts() {
         <span class="account-grow">
           <span class="account-name">${esc(a.label)}</span>
           <span class="account-mail">${esc(
-            a.profileIndex ? `${a.email} · profile ${a.profileName || a.profileIndex}` : a.label === a.email ? '' : a.email,
+            a.profileIndex
+              ? `${a.email} · profile ${a.profileName || a.profileIndex}${a.usesPrimaryAddons && a.profileIndex !== 1 ? ' · shared add-ons' : ''}`
+              : a.label === a.email
+                ? ''
+                : a.email,
           )}</span>
         </span>
         <button class="x" data-remove title="remove">×</button>
@@ -271,7 +275,7 @@ accountForm.addEventListener('submit', async event => {
       $('profile-list').innerHTML = result.profiles
         .map(
           (p, i) => `<label class="choice"><input type="checkbox" value="${p.index}" ${i === 0 ? 'checked' : ''}>
-            <span class="who">${esc(p.name)} <small>profile ${p.index}</small></span></label>`,
+            <span class="who">${esc(p.name)} <small>profile ${p.index}${p.usesPrimaryAddons ? ' · uses main add-ons' : ''}</small></span></label>`,
         )
         .join('');
       $('profile-step').hidden = false;

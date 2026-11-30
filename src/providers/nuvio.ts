@@ -349,7 +349,7 @@ export async function readNuvio(account: Account, client: NuvioClient, scopes: S
   }
 
   if (scopes.includes('addons')) {
-    snap.addons = await readAddons(client, pid);
+    snap.addons = await readAddons(client, addonProfileId(account));
   }
 
   if (scopes.includes('collections')) {
@@ -360,6 +360,11 @@ export async function readNuvio(account: Account, client: NuvioClient, scopes: S
   }
 
   return snap;
+}
+
+/** A secondary profile can be set to show the main profile's add-ons; it has no list of its own. */
+function addonProfileId(account: Account): number {
+  return account.profileIndex !== 1 && account.usesPrimaryAddons ? 1 : account.profileIndex;
 }
 
 function safeJson(text: string): unknown {
@@ -491,7 +496,12 @@ export async function writeNuvio(
     result.counts.progress = rows.length;
   }
 
-  if (plan.addons) {
+  if (plan.addons && addonProfileId(account) !== account.profileIndex) {
+    result.skipped.push({
+      what: 'add-ons',
+      reason: "this profile uses the main profile's add-ons; sync add-ons to the main profile instead",
+    });
+  } else if (plan.addons) {
     const rows = plan.addons.map((a, i) => ({
       url: a.manifestUrl,
       name: a.name ?? '',

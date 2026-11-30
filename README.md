@@ -47,6 +47,21 @@ Sync is additive by default: missing items are copied, existing ones are left al
 **Mirror** removes library items, add-ons and lists that the source doesn't have
 (watched history and continue watching are never deleted).
 
+## Backups
+
+```bash
+EMAIL=you@example.com PASSWORD=... bun scripts/backup.ts backups/pre-sync
+```
+
+Writes the raw rows each API returned (library, watched, continue watching, add-ons,
+lists) for both apps and every Nuvio profile. Nothing is restored automatically.
+
+## Profiles
+
+A Nuvio profile can be set to show another profile's add-ons. Those profiles have no list
+of their own: the service reads the main profile's add-ons and refuses to write add-ons to
+them, so sync add-ons through the profile that owns them.
+
 ## Notes
 
 - Credentials are encrypted with AES-256-GCM; the key is `data/secret.key` (or
