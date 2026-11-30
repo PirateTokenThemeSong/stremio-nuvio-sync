@@ -1,93 +1,53 @@
-<img src="public/icon.svg" width="56" height="56" alt="">
+<p align="center">
+  <img src="brand/icon_512.png" width="104" alt="stremio-nuvio-sync">
+</p>
 
-# Stremio Nuvio Sync
+<h1 align="center">stremio-nuvio-sync</h1>
 
-A small web service that keeps Stremio and Nuvio accounts in sync. Pick one source
-account and any number of targets: add-ons, library, continue watching, watched
-history (and Nuvio lists) are replicated to every target.
+<p align="center">One library, every account.</p>
 
-Black and white, no accounts of its own, no telemetry.
+Keep a Nuvio account and any number of Stremio accounts in step: one source,
+many destinations. Add-ons, library, continue watching, watched history and
+Nuvio lists, with control over every add-on. A small self-hosted service — Bun
+and SQLite, no external database, a minimal black-and-white UI.
 
-## Run
+## What it does
+
+- **One source, many targets** — pick a Stremio account or one Nuvio profile and
+  replicate it to any number of accounts on either side.
+- **Add-ons** — the list copied in order, individually excludable, with an
+  optional mirror that removes everything else.
+- **Library and history** — saved titles, continue watching and per-episode
+  watched state move between the two apps.
+- **Lists** — Nuvio collections copied to other Nuvio profiles.
+- **Schedules and reports** — manual, every 5 minutes, hourly or daily; the last
+  result for every target is in the UI.
+- **Safe by default** — additive unless mirror is on, source accounts are never
+  written, backups are one command, tokens are encrypted at rest.
+- **PocketID SSO** — an optional lightweight oauth2-proxy gateway puts the UI
+  behind your identity provider (see [docs/sso.md](docs/sso.md)).
+
+## Get started
 
 ```bash
 docker compose up -d --build
 ```
 
-Open `http://localhost:8090`. Set `APP_PASSWORD` in the environment to lock the UI.
-State lives in `./data` (SQLite + the key that encrypts stored tokens).
+Open `http://localhost:8090`, connect an account, create a sync.
 
-Or without Docker:
+→ [Getting started](docs/getting-started.md)
 
-```bash
-bun install
-bun run start
-```
+## Documentation
 
-## Use
+- [Server guide](docs/server.md) — Docker, environment, data, updates, backups
+- [Web guide](docs/web.md) — accounts, syncs, add-ons, mirror, Cinemeta
+- [PocketID SSO](docs/sso.md) — one login in front of any proxied service
+- [Troubleshooting](docs/troubleshooting.md)
+- [Internal docs](docs/internal/architecture.md) — layout, providers, API, data;
+  build and CI in [docs/internal/build.md](docs/internal/build.md)
 
-1. **account** — connect a Stremio account (email + password, or an auth key) or a
-   Nuvio account (email + password; pick which profiles to expose).
-2. **sync** — choose the source, the targets, what to copy and how often.
-3. **sync now** — or let the schedule do it.
+## Status
 
-Each card shows the last result and what was written on every target.
-
-## What syncs
-
-| | Stremio | Nuvio |
-|---|---|---|
-| add-ons | read/write | read/write (on/off state) |
-| library | read/write | read/write |
-| continue watching | read/write | read/write |
-| watched history | read/write (episodes via Cinemeta) | read/write |
-| lists | — | read/write |
-
-Sync is additive by default: missing items are copied, existing ones are left alone.
-**Mirror** removes library items, add-ons and lists that the source doesn't have
-(watched history and continue watching are never deleted).
-
-Untick any add-on in a sync's **add-ons to sync** list to never copy it; excluded
-add-ons are also removed from the targets on the next run.
-
-Stremio has no "disabled" add-on state: an add-on switched off on a Nuvio source is
-simply not installed on a Stremio target. On a Nuvio target, switched-off add-ons are
-never deleted by a sync. The source account is only ever read.
-
-## Cinemeta
-
-Every Stremio account has a **cinemeta** toggle. Turning it off keeps the add-on
-installed (Stremio protects it) but edits its stored manifest: metadata, search and
-the standard catalogs are removed, so another metadata add-on takes over. Turning it
-back on restores the original manifest fetched from Cinemeta's own URL.
-
-Stremio sometimes restores Cinemeta by itself after updates; the toggle shows the live
-state, so just turn it off again.
-
-## Backups
-
-```bash
-EMAIL=you@example.com PASSWORD=... bun scripts/backup.ts backups/pre-sync
-```
-
-Writes the raw rows each API returned (library, watched, continue watching, add-ons,
-lists) for both apps and every Nuvio profile. Nothing is restored automatically.
-
-## Profiles
-
-A Nuvio profile can be set to show another profile's add-ons. Those profiles have no list
-of their own: the service reads the main profile's add-ons and refuses to write add-ons to
-them, so sync add-ons through the profile that owns them.
-
-## SSO
-
-`deploy/sso/` has a PocketID gateway: one lightweight oauth2-proxy container plus an
-NPM `auth_request` snippet protects any proxied host. See `deploy/sso/README.md`.
-
-## Notes
-
-- Credentials are encrypted with AES-256-GCM; the key is `data/secret.key` (or
-  `APP_SECRET`). Losing it means reconnecting the accounts.
-- Nuvio refresh tokens rotate on every use; run **one** instance per data directory.
-- Stremio's API is undocumented and the endpoints here are the ones its own apps use.
-- Nuvio's backend can be pointed elsewhere with `NUVIO_API_URL` (self-hosted setups).
+v1.0.0. Stremio's API is undocumented and reached the way its own apps do;
+Nuvio's is the Supabase backend its apps use. Run one instance per data
+directory — Nuvio rotates refresh tokens on every use.

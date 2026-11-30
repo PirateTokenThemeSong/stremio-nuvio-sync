@@ -3,3 +3,9 @@ data
 .git
 *.db
 README.md
+docs
+brand
+test
+deploy
+assets
+AGENTS.md
