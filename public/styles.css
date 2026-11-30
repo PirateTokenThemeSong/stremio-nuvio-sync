@@ -104,6 +104,20 @@ a { color: inherit; }
 }
 .link:hover { color: var(--fg); }
 
+.mini {
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--muted);
+  border-radius: var(--radius);
+  padding: 4px 8px 3px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mini:hover { border-color: var(--fg); color: var(--fg); }
+.mini[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
 .x {
   background: none;
   border: 0;

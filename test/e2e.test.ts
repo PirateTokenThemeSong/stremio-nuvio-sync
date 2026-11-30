@@ -10,6 +10,8 @@ const { orderVideoIds, WatchedBitField } = await import('../src/bitfield.ts');
 const { encrypt } = await import('../src/config.ts');
 const { createAccount, createSync, upsertCredential } = await import('../src/db.ts');
 const { runSync } = await import('../src/sync.ts');
+const { readCinemetaState, setCinemetaDisabled } = await import('../src/providers/stremio.ts');
+const { isCinemetaDisabled } = await import('../src/cinemeta-patch.ts');
 
 const realFetch = globalThis.fetch;
 
@@ -25,6 +27,21 @@ const meta = {
     ],
   },
   movie: { id: 'tt2', type: 'movie', name: 'Movie', poster: 'https://img/movie.jpg', videos: [] },
+};
+
+const cinemetaManifest = {
+  id: 'com.linvo.cinemeta',
+  name: 'Cinemeta',
+  version: '3.0.14',
+  resources: ['catalog', 'meta', 'addon_catalog'],
+  types: ['movie', 'series'],
+  idPrefixes: ['tt'],
+  catalogs: [
+    { type: 'movie', id: 'top', extra: [{ name: 'genre' }, { name: 'search' }, { name: 'skip' }] },
+    { type: 'movie', id: 'year', extra: [{ name: 'genre', isRequired: true }] },
+    { type: 'series', id: 'cinemeta.search' },
+    { type: 'series', id: 'last-videos', extra: [{ name: 'lastVideosIds', isRequired: true }] },
+  ],
 };
 
 const order = orderVideoIds(meta.series.videos);
@@ -121,6 +138,7 @@ async function fakeFetch(input: Request | string | URL, init: RequestInit = {}):
   const body = raw ? (JSON.parse(raw) as Record<string, any>) : {};
 
   if (url.host === 'v3-cinemeta.strem.io') {
+    if (url.pathname === '/manifest.json') return reply(cinemetaManifest);
     const [, , type, file] = url.pathname.split('/');
     const id = (file ?? '').replace('.json', '');
     const m = id === 'tt1' ? meta.series : id === 'tt2' ? meta.movie : undefined;
@@ -386,5 +404,45 @@ describe('add-on exclusions', () => {
       'https://old.example/manifest.json',
     ]);
     expect(report.targets[0]?.removed.addons).toBe(1);
+  });
+});
+
+describe('cinemeta toggle', () => {
+  test('disables and restores Cinemeta, and a sync does not undo it', async () => {
+    stremio.addons = [
+      {
+        transportUrl: 'https://v3-cinemeta.strem.io/manifest.json',
+        manifest: structuredClone(cinemetaManifest),
+        flags: { official: true, protected: true },
+      },
+      { transportUrl: 'https://other.example/manifest.json', manifest: { id: 'other', name: 'Other', version: '1.0.0' } },
+    ];
+
+    expect(await readCinemetaState({ authKey: stremio.authKey })).toEqual({ found: true, disabled: false });
+    await setCinemetaDisabled({ authKey: stremio.authKey }, true);
+
+    const cinemeta = () => stremio.addons.find(a => String(a.transportUrl).includes('cinemeta')) as any;
+    expect(isCinemetaDisabled(cinemeta().manifest)).toBe(true);
+    expect((stremio.addons.find(a => String(a.transportUrl).includes('other')) as any).manifest.id).toBe('other');
+
+    // A mirror sync keeps the patched manifest instead of reinstalling Cinemeta.
+    nuvio.addons = [
+      { url: 'https://keep.example/manifest.json', name: 'Keep', enabled: true, sort_order: 0, profile_id: 1 },
+    ] as Record<string, unknown>[];
+    const sync = createSync({
+      sourceId: nuvioAccount,
+      targetIds: [stremioAccount],
+      scopes: ['addons'],
+      addonExclude: [],
+      mirror: true,
+      intervalMin: 0,
+      enabled: true,
+    });
+    await runSync(sync.id);
+    expect(isCinemetaDisabled(cinemeta().manifest)).toBe(true);
+
+    await setCinemetaDisabled({ authKey: stremio.authKey }, false);
+    expect(isCinemetaDisabled(cinemeta().manifest)).toBe(false);
+    expect(cinemeta().manifest.resources).toContain('meta');
   });
 });

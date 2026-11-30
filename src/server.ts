@@ -21,7 +21,14 @@ import {
 import { SCOPES } from './model.ts';
 import type { Kind, Scope, SyncLink } from './model.ts';
 import { nuvioLogin, openNuvio, readNuvio } from './providers/nuvio.ts';
-import { readStremio, stremioCheck, stremioLogin, StremioError } from './providers/stremio.ts';
+import {
+  readCinemetaState,
+  readStremio,
+  setCinemetaDisabled,
+  stremioCheck,
+  stremioLogin,
+  StremioError,
+} from './providers/stremio.ts';
 import { getStremioSecret, isRunning, runSync } from './sync.ts';
 import { startScheduler } from './scheduler.ts';
 
@@ -272,6 +279,18 @@ async function api(req: Request, url: URL): Promise<Response> {
     const result = await addAccount(body);
     return json(result, 201);
   }
+  const cinemetaMatch = /^\/api\/accounts\/([\w-]+)\/cinemeta$/.exec(path);
+  if (cinemetaMatch && (method === 'GET' || method === 'POST')) {
+    const account = getAccount(cinemetaMatch[1]!);
+    if (!account) throw new HttpError(404, 'account not found');
+    if (account.kind !== 'stremio') throw new HttpError(400, 'Cinemeta only exists on Stremio accounts');
+    const secret = getStremioSecret(account);
+    if (method === 'GET') return json(await readCinemetaState(secret));
+    const body = (await req.json().catch(() => ({}))) as { disabled?: unknown };
+    if (typeof body.disabled !== 'boolean') throw new HttpError(400, 'disabled must be true or false');
+    return json(await setCinemetaDisabled(secret, body.disabled));
+  }
+
   const accountAddonsMatch = /^\/api\/accounts\/([\w-]+)\/addons$/.exec(path);
   if (accountAddonsMatch && method === 'GET') {
     const account = getAccount(accountAddonsMatch[1]!);

@@ -5,6 +5,12 @@ import { airedVideos, findVideo, getMeta } from '../cinemeta.ts';
 import { addonKey, normalizeManifestUrl } from '../addons.ts';
 import { chunk, iso, mapLimit } from '../config.ts';
 import { orderVideoIds, WatchedBitField } from '../bitfield.ts';
+import {
+  disableCinemetaManifest,
+  isCinemeta,
+  isCinemetaDisabled,
+  type Manifest,
+} from '../cinemeta-patch.ts';
 import type { Account, AddonEntry, LibraryEntry, ProgressEntry, Scope, ScopePlan, Snapshot, WatchedEntry } from '../model.ts';
 
 const API = 'https://api.strem.io/api/';
@@ -391,15 +397,62 @@ export async function writeStremio(
   return result;
 }
 
-async function descriptor(manifestUrl: string): Promise<AddonDescriptor | undefined> {
-  const url = normalizeManifestUrl(manifestUrl);
+async function fetchManifest(manifestUrl: string): Promise<AddonDescriptor['manifest'] | undefined> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(normalizeManifestUrl(manifestUrl), { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return undefined;
     const manifest = (await res.json()) as AddonDescriptor['manifest'];
     if (!manifest?.id || !manifest.name) return undefined;
-    return { transportUrl: url, manifest, flags: { official: false, protected: false } };
+    return manifest;
   } catch {
     return undefined;
   }
+}
+
+async function descriptor(manifestUrl: string): Promise<AddonDescriptor | undefined> {
+  const url = normalizeManifestUrl(manifestUrl);
+  const manifest = await fetchManifest(url);
+  return manifest ? { transportUrl: url, manifest, flags: { official: false, protected: false } } : undefined;
+}
+
+// ---- Cinemeta ----
+
+export interface CinemetaState {
+  found: boolean;
+  disabled: boolean;
+}
+
+/** Reads the Cinemeta manifest Stremio has stored and reports whether it still serves anything. */
+export async function readCinemetaState(secret: { authKey: string }): Promise<CinemetaState> {
+  const addons = await addonsGet(secret.authKey);
+  const entry = addons.find(a => isCinemeta(a.manifest, a.transportUrl));
+  if (!entry) return { found: false, disabled: false };
+  return { found: true, disabled: isCinemetaDisabled(entry.manifest) };
+}
+
+/**
+ * Disables Cinemeta by editing its stored manifest (it stays installed: Stremio protects it),
+ * or restores the original manifest fetched from its transport URL.
+ */
+export async function setCinemetaDisabled(secret: { authKey: string }, disabled: boolean): Promise<CinemetaState> {
+  const addons = await addonsGet(secret.authKey);
+  const index = addons.findIndex(a => isCinemeta(a.manifest, a.transportUrl));
+  if (index === -1) throw new StremioError('Cinemeta is not installed on this account');
+  const entry = addons[index]!;
+  const original = await fetchManifest(entry.transportUrl);
+
+  let manifest: AddonDescriptor['manifest'];
+  if (disabled) {
+    // Prefer the pristine manifest as the base so removals never compound.
+    manifest = disableCinemetaManifest((original ?? entry.manifest) as Manifest) as AddonDescriptor['manifest'];
+  } else {
+    if (!original) throw new StremioError("couldn't load Cinemeta's original manifest; try again");
+    manifest = original;
+  }
+
+  await addonsSet(
+    secret.authKey,
+    addons.map((a, i) => (i === index ? { ...a, manifest } : a)),
+  );
+  return { found: true, disabled };
 }

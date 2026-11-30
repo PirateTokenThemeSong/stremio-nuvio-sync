@@ -50,6 +50,16 @@ Sync is additive by default: missing items are copied, existing ones are left al
 Untick any add-on in a sync's **add-ons to sync** list to never copy it; excluded
 add-ons are also removed from the targets on the next run.
 
+## Cinemeta
+
+Every Stremio account has a **cinemeta** toggle. Turning it off keeps the add-on
+installed (Stremio protects it) but edits its stored manifest: metadata, search and
+the standard catalogs are removed, so another metadata add-on takes over. Turning it
+back on restores the original manifest fetched from Cinemeta's own URL.
+
+Stremio sometimes restores Cinemeta by itself after updates; the toggle shows the live
+state, so just turn it off again.
+
 ## Backups
 
 ```bash

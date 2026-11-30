@@ -19,6 +19,8 @@ let sourceAddons = [];
 let addonExcluded = new Set();
 let addonRequest = 0;
 let addonPickFailed = false;
+const cinemetaStates = new Map();
+const cinemetaLoading = new Set();
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -101,10 +103,35 @@ function renderAccounts() {
                 : a.email,
           )}</span>
         </span>
+        ${a.kind === 'stremio' ? '<button class="mini" data-cinemeta aria-pressed="false" hidden>cinemeta</button>' : ''}
         <button class="x" data-remove title="remove">×</button>
       </li>`,
     )
     .join('');
+
+  list.querySelectorAll('[data-cinemeta]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.closest('.account').dataset.id;
+      const current = cinemetaStates.get(id);
+      if (!current || !current.found) return;
+      btn.disabled = true;
+      try {
+        const next = await api(`/api/accounts/${id}/cinemeta`, {
+          method: 'POST',
+          body: { disabled: !current.disabled },
+        });
+        cinemetaStates.set(id, next);
+        paintCinemeta();
+        toast(next.disabled ? 'cinemeta off' : 'cinemeta on');
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+  for (const a of state.accounts) if (a.kind === 'stremio') loadCinemeta(a.id);
+  paintCinemeta();
 
   list.querySelectorAll('[data-remove]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -119,6 +146,34 @@ function renderAccounts() {
         toast(e.message, true);
       }
     });
+  });
+}
+
+async function loadCinemeta(accountId) {
+  if (cinemetaStates.has(accountId) || cinemetaLoading.has(accountId)) return;
+  cinemetaLoading.add(accountId);
+  try {
+    cinemetaStates.set(accountId, await api(`/api/accounts/${accountId}/cinemeta`));
+  } catch {
+    cinemetaStates.set(accountId, null);
+  } finally {
+    cinemetaLoading.delete(accountId);
+  }
+  paintCinemeta();
+}
+
+function paintCinemeta() {
+  document.querySelectorAll('.account [data-cinemeta]').forEach(btn => {
+    const id = btn.closest('.account').dataset.id;
+    const state = cinemetaStates.get(id);
+    if (state === undefined) return;
+    if (!state || !state.found) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent = state.disabled ? 'cinemeta off' : 'cinemeta on';
+    btn.setAttribute('aria-pressed', String(state.disabled));
   });
 }
 
