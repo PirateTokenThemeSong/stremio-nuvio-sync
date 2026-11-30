@@ -79,6 +79,11 @@ A Nuvio profile can be set to show another profile's add-ons. Those profiles hav
 of their own: the service reads the main profile's add-ons and refuses to write add-ons to
 them, so sync add-ons through the profile that owns them.
 
+## SSO
+
+`deploy/sso/` has a PocketID gateway: one lightweight oauth2-proxy container plus an
+NPM `auth_request` snippet protects any proxied host. See `deploy/sso/README.md`.
+
 ## Notes
 
 - Credentials are encrypted with AES-256-GCM; the key is `data/secret.key` (or
