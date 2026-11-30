@@ -82,7 +82,9 @@ function renderAccounts() {
         <span class="badge">${esc(a.kind)}</span>
         <span class="account-grow">
           <span class="account-name">${esc(a.label)}</span>
-          <span class="account-mail">${esc(a.profileIndex ? `${a.email} · profile ${esc(a.profileName || a.profileIndex)}` : a.email)}</span>
+          <span class="account-mail">${esc(
+            a.profileIndex ? `${a.email} · profile ${a.profileName || a.profileIndex}` : a.label === a.email ? '' : a.email,
+          )}</span>
         </span>
         <button class="x" data-remove title="remove">×</button>
       </li>`,
@@ -298,8 +300,8 @@ const syncDialog = $('sync-dialog');
 const syncForm = $('sync-form');
 
 function accountOption(a) {
-  const sub = a.profileIndex ? `${a.email} · ${a.profileName || a.profileIndex}` : a.email;
-  return `${a.kind} <small>${esc(sub)}</small>`;
+  const sub = a.profileIndex ? a.email : a.label === a.email ? '' : a.email;
+  return `${esc(a.label)}${sub ? ` <small>${esc(sub)}</small>` : ''}`;
 }
 
 function fillSyncDialog(sync) {
