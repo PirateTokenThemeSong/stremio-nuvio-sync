@@ -6,7 +6,8 @@
   --line-2: #3a3a3a;
   --surface: #0a0a0a;
   --overlay: rgba(0, 0, 0, 0.72);
-  --radius: 2px;
+  --radius: 12px;
+  --radius-lg: 18px;
   color-scheme: dark;
 }
 
@@ -108,8 +109,8 @@ a { color: inherit; }
   border: 1px solid var(--line-2);
   background: transparent;
   color: var(--muted);
-  border-radius: var(--radius);
-  padding: 4px 8px 3px;
+  border-radius: 8px;
+  padding: 4px 9px 3px;
   font-size: 9px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -194,8 +195,8 @@ h3 {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   border: 1px solid var(--line-2);
-  border-radius: var(--radius);
-  padding: 3px 6px 2px;
+  border-radius: 7px;
+  padding: 3px 7px 2px;
   color: var(--muted);
   flex: none;
 }
@@ -219,8 +220,8 @@ h3 {
 
 .sync {
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px 16px 14px;
+  border-radius: var(--radius-lg);
+  padding: 18px 18px 16px;
   background: var(--surface);
 }
 
@@ -262,7 +263,7 @@ h3 {
 .sync-meta .scope { letter-spacing: 0.1em; text-transform: uppercase; font-size: 9px; }
 .sync-meta .scope.on { color: var(--fg); }
 .sync-meta .scope.off { text-decoration: line-through; opacity: 0.5; }
-.sync-meta .flag { border: 1px solid var(--line-2); border-radius: var(--radius); padding: 1px 6px 0; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+.sync-meta .flag { border: 1px solid var(--line-2); border-radius: 7px; padding: 1px 6px 0; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
 .sync-meta .last { font-family: ui-monospace, monospace; font-size: 10px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .sync-meta .last:hover { color: var(--fg); }
 
@@ -302,7 +303,7 @@ dialog {
   background: var(--bg);
   color: var(--fg);
   padding: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   overflow: auto;
@@ -350,7 +351,7 @@ select {
   padding-right: 24px;
 }
 
-.seg { display: flex; border: 1px solid var(--line-2); border-radius: var(--radius); margin-bottom: 20px; }
+.seg { display: flex; overflow: hidden; border: 1px solid var(--line-2); border-radius: var(--radius); margin-bottom: 20px; }
 .seg label { flex: 1; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg span {
@@ -425,7 +426,7 @@ select {
   background: var(--fg);
   color: var(--bg);
   padding: 9px 16px 8px;
-  border-radius: var(--radius);
+  border-radius: 999px;
   font-size: 11px;
   letter-spacing: 0.05em;
   opacity: 0;
