@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>sync</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <span class="brand">SYNC<i class="led" id="led"></i></span>
+  <nav class="top-actions">
+    <button class="btn ghost" id="open-account">account</button>
+    <button class="btn" id="open-sync">sync</button>
+    <button class="btn ghost" id="sign-out" hidden>out</button>
+  </nav>
+</header>
+
+<main>
+  <section id="gate" hidden>
+    <form id="login-form" class="gate-form">
+      <label class="field">
+        <span>password</span>
+        <input type="password" name="password" autocomplete="current-password" required autofocus>
+      </label>
+      <button class="btn wide" type="submit">enter</button>
+    </form>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="block">
+      <div class="block-head"><h2>accounts</h2><span class="hint" id="account-hint"></span></div>
+      <ul class="accounts" id="account-list"></ul>
+      <p class="empty" id="accounts-empty">nothing connected</p>
+    </div>
+
+    <div class="block">
+      <div class="block-head"><h2>syncs</h2><span class="hint">one source → many targets</span></div>
+      <div class="syncs" id="sync-list"></div>
+      <p class="empty" id="syncs-empty">nothing syncing</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="account-dialog">
+  <form method="dialog" class="sheet" id="account-form">
+    <div class="sheet-head">
+      <h3>account</h3>
+      <button class="x" value="cancel" aria-label="close">×</button>
+    </div>
+
+    <div class="seg" id="kind-seg">
+      <label><input type="radio" name="kind" value="stremio" checked><span>stremio</span></label>
+      <label><input type="radio" name="kind" value="nuvio"><span>nuvio</span></label>
+    </div>
+
+    <div id="cred-fields">
+      <label class="field"><span>email</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="field"><span>password</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="button" class="link" id="use-token">use a token instead</button>
+    </div>
+
+    <div id="token-fields" hidden>
+      <label class="field"><span>auth key</span><input type="text" name="token" autocomplete="off" spellcheck="false" placeholder="stremio auth key"></label>
+      <button type="button" class="link" id="use-password">use email and password</button>
+    </div>
+
+    <div id="profile-step" hidden>
+      <p class="hint">profiles</p>
+      <div class="profiles" id="profile-list"></div>
+    </div>
+
+    <button class="btn wide" type="submit" id="account-submit">add</button>
+    <p class="err" id="account-error" hidden></p>
+  </form>
+</dialog>
+
+<dialog id="sync-dialog">
+  <form method="dialog" class="sheet" id="sync-form">
+    <div class="sheet-head">
+      <h3 id="sync-title">sync</h3>
+      <button class="x" value="cancel" aria-label="close">×</button>
+    </div>
+
+    <div class="field">
+      <span>source</span>
+      <div class="choices" id="source-choices"></div>
+    </div>
+
+    <div class="field">
+      <span>targets</span>
+      <div class="choices" id="target-choices"></div>
+    </div>
+
+    <div class="field">
+      <span>copy</span>
+      <div class="toggles" id="scope-choices"></div>
+    </div>
+
+    <div class="row">
+      <label class="check"><input type="checkbox" name="mirror"><span>mirror · remove extras on targets</span></label>
+    </div>
+
+    <label class="field">
+      <span>repeat</span>
+      <select name="intervalMin">
+        <option value="0">manual only</option>
+        <option value="5">every 5 min</option>
+        <option value="15">every 15 min</option>
+        <option value="60">every hour</option>
+        <option value="360">every 6 hours</option>
+        <option value="1440">every day</option>
+      </select>
+    </label>
+
+    <button class="btn wide" type="submit" id="sync-submit">save</button>
+    <p class="err" id="sync-error" hidden></p>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>

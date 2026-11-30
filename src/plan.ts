@@ -1,0 +1,75 @@
+import { addonKey, normalizeManifestUrl } from './addons.ts';
+import type { Account, Scope, ScopePlan, Snapshot } from './model.ts';
+
+const progressKey = (e: { id: string; season?: number; episode?: number }) => `${e.id}|${e.season ?? -1}|${e.episode ?? -1}`;
+const watchedKey = progressKey;
+
+function collectionKey(value: unknown): string {
+  if (value && typeof value === 'object') {
+    const o = value as Record<string, unknown>;
+    const id = o.id ?? o.collection_id ?? o.name;
+    if (id !== undefined && id !== null) return String(id);
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * What the target is missing. With `mirror` on, anything the source doesn't have is removed too
+ * (library and add-ons; Nuvio collections as well), so the target ends up as a copy.
+ */
+export function planWrites(source: Snapshot, target: Snapshot, scopes: Scope[], mirror: boolean, targetKind: Account['kind']): ScopePlan {
+  const plan: ScopePlan = {
+    libraryAdd: [],
+    libraryRemove: [],
+    watchedAdd: [],
+    progressAdd: [],
+    addons: null,
+    collections: null,
+  };
+
+  if (scopes.includes('library')) {
+    const have = new Set(target.library.map(e => e.id));
+    plan.libraryAdd = source.library.filter(e => !have.has(e.id));
+    if (mirror) {
+      const wanted = new Set(source.library.map(e => e.id));
+      plan.libraryRemove = target.library.filter(e => !wanted.has(e.id));
+    }
+  }
+
+  if (scopes.includes('watched')) {
+    const have = new Set(target.watched.map(watchedKey));
+    plan.watchedAdd = source.watched.filter(e => !have.has(watchedKey(e)));
+  }
+
+  if (scopes.includes('progress')) {
+    const have = new Map(target.progress.map(e => [progressKey(e), e]));
+    plan.progressAdd = source.progress.filter(e => {
+      const cur = have.get(progressKey(e));
+      if (!cur) return true;
+      // Source wins, but don't rewrite rows that already match.
+      return Math.abs(cur.positionMs - e.positionMs) > 2000;
+    });
+  }
+
+  if (scopes.includes('addons')) {
+    const sourceAddons = source.addons.map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
+    if (mirror) {
+      plan.addons = sourceAddons;
+    } else {
+      const have = new Set(sourceAddons.map(a => addonKey(a.manifestUrl)));
+      plan.addons = sourceAddons.concat(target.addons.filter(a => !have.has(addonKey(a.manifestUrl))));
+    }
+  }
+
+  if (scopes.includes('collections') && source.collections.length && targetKind === 'nuvio') {
+    if (mirror) {
+      plan.collections = source.collections;
+    } else {
+      const seen = new Set(source.collections.map(collectionKey));
+      plan.collections = source.collections.concat(target.collections.filter(c => !seen.has(collectionKey(c))));
+    }
+  }
+
+  return plan;
+}
+
