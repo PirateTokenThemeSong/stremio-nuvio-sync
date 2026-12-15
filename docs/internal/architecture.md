@@ -49,7 +49,7 @@ SyncLink { id, sourceId, targetIds[], scopes[], addonExclude[],
 ```
 
 - `credentials` holds the encrypted secret (Stremio auth key, or Nuvio
-  access/refresh/expiry) shared by all profiles of one account.
+  access/refresh/expiry/password) shared by all profiles of one account.
 - `accounts` is one row per profile; Stremio uses `profile_index = 0`.
 - `syncs` stores JSON columns for targets, scopes and excluded add-on URLs.
 - `runs` keeps the last 30 reports per sync (JSON).
@@ -73,7 +73,10 @@ SQLite runs in WAL mode with foreign keys on; startup adds missing columns
 
 - GoTrue password/refresh grants; refresh tokens rotate once, so a per-credential
   in-memory lock shares a single refresh between concurrent calls and the new
-  token is written back encrypted.
+  token is written back encrypted. The per-credential session in `cache` is the
+  single source of truth, so clients and profiles never send stale tokens; if a
+  refresh is rejected (400/401/403 — token already used or revoked) the stored
+  password is used for a fresh password grant.
 - RPCs: `sync_pull_profiles`, `sync_pull_library`, `sync_pull_watched_items`,
   `sync_pull_watch_progress`, `sync_pull_collections`, and the matching
   `sync_push_*` / `sync_delete_library_items`.

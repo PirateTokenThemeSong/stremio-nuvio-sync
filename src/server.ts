@@ -20,7 +20,7 @@ import {
 } from './db.ts';
 import { SCOPES } from './model.ts';
 import type { Kind, Scope, SyncLink } from './model.ts';
-import { nuvioLogin, openNuvio, readNuvio } from './providers/nuvio.ts';
+import { forgetNuvioSession, nuvioLogin, openNuvio, readNuvio, rememberNuvioSession } from './providers/nuvio.ts';
 import {
   readCinemetaState,
   readStremio,
@@ -195,6 +195,7 @@ async function addAccount(body: AccountBody) {
       usesPrimaryAddons: p.usesPrimaryAddons,
     }),
   );
+  rememberNuvioSession(cred.id, login.session);
   return { accounts, created: true };
 }
 
@@ -213,6 +214,8 @@ function removeAccount(id: string) {
     }
   }
   deleteAccount(id);
+  const remaining = db.query<{ n: number }, [string]>('SELECT count(*) AS n FROM credentials WHERE id = ?').get(target.credentialId);
+  if (!remaining?.n) forgetNuvioSession(target.credentialId);
 }
 
 // ---- syncs ----

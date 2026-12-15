@@ -55,8 +55,10 @@ backup taken with `scripts/backup.ts`; there is no undo button.
 ## Nuvio session stopped working
 
 Refresh tokens rotate and only one instance may use a data directory. If a
-second instance or a restored volume used the same session, reconnect the
-account. Stremio auth keys don't expire this way.
+second instance or a restored volume used the same session, the service signs
+in again with the stored password on the next run. Accounts added before the
+password was kept need to be reconnected once; Stremio auth keys don't expire
+this way.
 
 ## Forgot the UI password
 

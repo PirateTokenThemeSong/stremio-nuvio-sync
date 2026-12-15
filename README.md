@@ -57,4 +57,6 @@ Open `http://localhost:8090`, connect an account, create a sync.
 
 v1.0.0. Stremio's API is undocumented and reached the way its own apps do;
 Nuvio's is the Supabase backend its apps use. Run one instance per data
-directory — Nuvio rotates refresh tokens on every use.
+directory — Nuvio rotates refresh tokens on every use. Credentials are stored
+encrypted (including the Nuvio password, used to sign in again if the refresh
+token is revoked).

@@ -18,10 +18,12 @@ import type {
 
 export class NuvioError extends Error {}
 
-interface Session {
+export interface Session {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
+  /** Encrypted with the rest of the session so a burned refresh token can fall back to a password grant. */
+  password?: string;
 }
 
 export interface NuvioProfile {
@@ -86,10 +88,11 @@ interface RawSession {
   user?: { id: string; email?: string };
 }
 
-const toSession = (s: RawSession): Session => ({
+const toSession = (s: RawSession, password?: string): Session => ({
   accessToken: s.access_token,
   refreshToken: s.refresh_token,
   expiresAt: s.expires_at ?? Math.floor(Date.now() / 1000) + (s.expires_in ?? 3600),
+  password,
 });
 
 // ---- sign-in ----
@@ -108,7 +111,7 @@ export async function nuvioLogin(
   );
   const user = raw.user ?? (await nuvioUser(raw.access_token));
   const profiles = await nuvioProfiles(raw.access_token);
-  return { userId: user.id, email: user.email ?? email, session: toSession(raw), profiles };
+  return { userId: user.id, email: user.email ?? email, session: toSession(raw, password), profiles };
 }
 
 export async function nuvioUser(accessToken: string): Promise<{ id: string; email?: string }> {
@@ -156,19 +159,48 @@ function loadSession(cred: Credential): Session {
 
 function storeSession(cred: Credential, session: Session): void {
   cache.set(cred.id, session);
-  updateCredentialSecret(cred.id, encrypt(JSON.stringify(session)));
+  const sealed = encrypt(JSON.stringify(session));
+  cred.secret = sealed;
+  updateCredentialSecret(cred.id, sealed);
+}
+
+/** Replace the in-memory session after the app signs in again (credentials upsert keeps the same id). */
+export function rememberNuvioSession(credentialId: string, session: Session): void {
+  cache.set(credentialId, session);
+}
+
+export function forgetNuvioSession(credentialId: string): void {
+  cache.delete(credentialId);
+  locks.delete(credentialId);
+}
+
+async function passwordSession(cred: Credential, password: string): Promise<Session> {
+  const raw = await json<RawSession>(
+    await request('/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: anonHeaders,
+      body: JSON.stringify({ email: cred.email, password }),
+    }),
+    'Nuvio sign-in',
+  );
+  const next = toSession(raw, password);
+  storeSession(cred, next);
+  return next;
 }
 
 async function refreshSession(cred: Credential, session: Session): Promise<Session> {
-  const raw = await json<RawSession>(
-    await request('/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      headers: anonHeaders,
-      body: JSON.stringify({ refresh_token: session.refreshToken }),
-    }),
-    'Nuvio session refresh',
-  );
-  const next = toSession(raw);
+  const res = await request('/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST',
+    headers: anonHeaders,
+    body: JSON.stringify({ refresh_token: session.refreshToken }),
+  });
+  // Refresh tokens rotate once: if it was already used or revoked, Supabase answers 400/401
+  // and the whole family is dead. Sign in again with the stored password instead.
+  if (!res.ok && session.password && [400, 401, 403].includes(res.status)) {
+    return passwordSession(cred, session.password);
+  }
+  const raw = await json<RawSession>(res, 'Nuvio session refresh');
+  const next = toSession(raw, session.password);
   storeSession(cred, next);
   return next;
 }
@@ -177,46 +209,47 @@ async function refreshSession(cred: Credential, session: Session): Promise<Sessi
 
 export class NuvioClient {
   private readonly cred: Credential;
-  private session: Session;
 
   constructor(cred: Credential) {
     this.cred = cred;
-    this.session = loadSession(cred);
+    loadSession(cred);
+  }
+
+  /** Always read the shared per-credential session: another client or profile may have refreshed it. */
+  private session(): Session {
+    return loadSession(this.cred);
   }
 
   private async fresh(): Promise<void> {
-    if (this.session.expiresAt - 120 < Date.now() / 1000) await this.refresh();
+    if (this.session().expiresAt - 120 < Date.now() / 1000) await this.refresh();
   }
 
   /** Refresh tokens work once, so concurrent callers share one refresh. */
   refresh(): Promise<Session> {
     const running = locks.get(this.cred.id);
-    if (running) {
-      return running.then(s => {
-        this.session = s;
-        return s;
-      });
-    }
-    const p = refreshSession(this.cred, this.session).finally(() => locks.delete(this.cred.id));
-    locks.set(this.cred.id, p);
-    return p.then(s => {
-      this.session = s;
-      return s;
+    if (running) return running;
+    const cred = this.cred;
+    const p = refreshSession(cred, loadSession(cred)).finally(() => {
+      if (locks.get(cred.id) === p) locks.delete(cred.id);
     });
+    locks.set(cred.id, p);
+    return p;
   }
 
   private async authed(path: string, method: string, body?: unknown): Promise<Response> {
     await this.fresh();
-    const send = () =>
-      request(path, {
+    const send = () => {
+      const session = this.session();
+      return request(path, {
         method,
-        headers: { ...anonHeaders, Authorization: `Bearer ${this.session.accessToken}` },
+        headers: { ...anonHeaders, Authorization: `Bearer ${session.accessToken}` },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-    const token = this.session.accessToken;
+    };
+    const token = this.session().accessToken;
     let res = await send();
     if (res.status === 401) {
-      if (this.session.accessToken === token) await this.refresh();
+      if (this.session().accessToken === token) await this.refresh();
       res = await send();
     }
     return res;

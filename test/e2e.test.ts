@@ -8,7 +8,8 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'sns-e2e-'));
 
 const { orderVideoIds, WatchedBitField } = await import('../src/bitfield.ts');
 const { encrypt } = await import('../src/config.ts');
-const { createAccount, createSync, upsertCredential } = await import('../src/db.ts');
+const { createAccount, createSync, updateCredentialSecret, upsertCredential } = await import('../src/db.ts');
+const { forgetNuvioSession } = await import('../src/providers/nuvio.ts');
 const { runSync } = await import('../src/sync.ts');
 const { readCinemetaState, setCinemetaDisabled } = await import('../src/providers/stremio.ts');
 const { isCinemetaDisabled } = await import('../src/cinemeta-patch.ts');
@@ -117,6 +118,7 @@ const nuvio = {
   addons: [] as Record<string, unknown>[],
   collections: [] as unknown[],
   refreshes: 0,
+  logins: 0,
   pushes: [] as string[],
 };
 
@@ -175,6 +177,9 @@ async function fakeFetch(input: Request | string | URL, init: RequestInit = {}):
     if (url.pathname === '/auth/v1/token') {
       const grant = url.searchParams.get('grant_type');
       if (grant === 'password' && body.email === nuvio.email && body.password === nuvio.password) {
+        nuvio.logins++;
+        nuvio.accessToken = `at-pw-${nuvio.logins}`;
+        nuvio.refreshToken = `rt-pw-${nuvio.logins}`;
         return reply({
           access_token: nuvio.accessToken,
           refresh_token: nuvio.refreshToken,
@@ -188,7 +193,7 @@ async function fakeFetch(input: Request | string | URL, init: RequestInit = {}):
         nuvio.refreshToken = `rt-${nuvio.refreshes + 1}`;
         return reply({ access_token: nuvio.accessToken, refresh_token: nuvio.refreshToken, expires_in: 3600 });
       }
-      return reply({ error: 'invalid_grant', error_description: 'Invalid login credentials' }, 400);
+      return reply({ code: 400, error_code: 'refresh_token_already_used', msg: 'Invalid Refresh Token: Already Used' }, 400);
     }
     if (url.pathname === '/auth/v1/user') return reply({ id: nuvio.userId, email: nuvio.email });
     if (url.pathname === '/rest/v1/addons') {
@@ -250,6 +255,7 @@ async function fakeFetch(input: Request | string | URL, init: RequestInit = {}):
 
 let stremioAccount: string;
 let nuvioAccount: string;
+let nuvioCredentialId: string;
 let forwardSync: string;
 
 beforeAll(() => {
@@ -274,8 +280,9 @@ beforeAll(() => {
     email: nuvio.email,
     userId: nuvio.userId,
     // already expired: the client has to refresh before its first call
-    secret: encrypt(JSON.stringify({ accessToken: 'stale', refreshToken: 'rt-1', expiresAt: 0 })),
+    secret: encrypt(JSON.stringify({ accessToken: 'stale', refreshToken: 'rt-1', expiresAt: 0, password: nuvio.password })),
   });
+  nuvioCredentialId = nuvioCred.id;
   nuvioAccount = createAccount({
     credentialId: nuvioCred.id,
     kind: 'nuvio',
@@ -472,5 +479,32 @@ describe('disabled add-ons', () => {
       ['https://off.example/manifest.json', false],
     ]);
     expect((await runSync(sync.id)).targets[0]?.counts).toEqual({});
+  });
+});
+
+describe('nuvio session recovery', () => {
+  test('signs in again with the stored password when the refresh token is already used', async () => {
+    // Someone else (or a second instance) rotated the token: Supabase answers 400 to our copy.
+    nuvio.refreshToken = 'rt-taken-elsewhere';
+    nuvio.accessToken = 'at-taken-elsewhere';
+    updateCredentialSecret(
+      nuvioCredentialId,
+      encrypt(JSON.stringify({ accessToken: 'at-dead', refreshToken: 'rt-old', expiresAt: 0, password: nuvio.password })),
+    );
+    forgetNuvioSession(nuvioCredentialId);
+    const before = nuvio.logins;
+
+    const sync = createSync({
+      sourceId: nuvioAccount,
+      targetIds: [stremioAccount],
+      scopes: ['addons'],
+      addonExclude: [],
+      mirror: false,
+      intervalMin: 0,
+      enabled: true,
+    });
+    const report = await runSync(sync.id);
+    expect(report.ok).toBe(true);
+    expect(nuvio.logins).toBe(before + 1);
   });
 });

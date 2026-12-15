@@ -42,8 +42,9 @@ data/
 
 Credentials are encrypted at rest. Nuvio refresh tokens rotate on every use, so
 run **one instance per data directory** (and don't clone the volume while it is
-running); two instances would knock each other's sessions out. Stremio sessions
-are plain auth keys.
+running); two instances would knock each other's sessions out. If a refresh
+token is rejected as already used, the service signs in again with the stored
+Nuvio password and replaces the session. Stremio sessions are plain auth keys.
 
 ## Backups
 
