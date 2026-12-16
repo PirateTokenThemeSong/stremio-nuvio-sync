@@ -70,8 +70,10 @@ export function planWrites(
     const usable = source.addons
       .filter(a => !excluded.has(addonKey(a.manifestUrl)))
       .map(a => ({ ...a, manifestUrl: normalizeManifestUrl(a.manifestUrl) }));
-    // Stremio has no "disabled" state, so a switched-off source add-on is simply not synced.
-    const sourceAddons = targetKind === 'stremio' ? usable.filter(a => a.enabled !== false) : usable;
+    // Stremio has no "disabled" state: a switched-off Nuvio source add-on is installed as enabled
+    // (the add-ons-to-sync checkboxes decide what gets copied), and the flag must be normalized so
+    // the plan settles against what Stremio returns.
+    const sourceAddons = targetKind === 'stremio' ? usable.map(a => ({ ...a, enabled: true })) : usable;
     let desired: AddonEntry[];
     if (mirror) {
       desired = sourceAddons;

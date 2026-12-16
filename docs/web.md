@@ -56,8 +56,9 @@ Off, everything is additive: missing items are copied, extra target items stay.
 
 Other rules that apply either way:
 
-- A **disabled** add-on on a Nuvio source is not installed on Stremio (which has
-  no off switch) and does not make repeated runs rewrite the list.
+- A **disabled** add-on on a Nuvio source is installed enabled on Stremio (which
+  has no off switch) when ticked in the add-ons list, and does not make repeated
+  runs rewrite the list.
 - A **disabled** add-on on a Nuvio target is never deleted.
 - Progress is only rewritten when the position differs by more than two seconds.
 - Nuvio progress rows without a duration are skipped (Nuvio would show 0%).
